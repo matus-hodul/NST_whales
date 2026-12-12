@@ -1,0 +1,20 @@
+Environments used for the numbers in the paper
+==============================================
+
+GPU steps (CycleGAN training and translation, detector training, inference, weights check)
+  Docker image  nvcr.io/nvidia/tensorflow:25.02-tf2-py3
+  Digest        sha256:c83b37d26f19ab00d8a13cf974edd079c3d099918ec3110c304a989d6e2f75d5
+  Contents      Python 3.12.3, TensorFlow 2.17.0, Keras 3.3.2, NumPy 1.26.4 (no OpenCV, no Pillow, no matplotlib)
+  Run with      --network none, TF32 off, XLA off; see tools/crun.sh
+  GPU           NVIDIA GB10
+
+CPU steps (package lists in this folder, from `pip list --format=freeze`, recorded 2026-12-12;
+the key versions equal those recorded when the steps were run)
+  cpu_env_sdb.txt     Python 3.12: tiles, window table, mask, CycleGAN domain B, splits, scoring, figure, tests
+  cpu_env_opencv.txt  Python 3.12 with opencv-python-headless 4.11.0.86: run_T2_preprocess.py (resize to 224 as inference.py)
+  cpu_env_decode.txt  Python 3.12 with Pillow 13.0.0 and Keras 3.15.1: decode_check.py (decode as keras load_img)
+
+Original code (1_nst, 2_aerial_preprocessing, */original)
+  The original detectors were trained with Keras 3.10.0, Python 3.9.23, cuDNN 9.3.0 on an NVIDIA GeForce GTX 1660 SUPER
+  (from the archived models and notebook logs). The TensorFlow version was not recorded.
+  The environment used to run the NST and the colour normalization was not recorded.

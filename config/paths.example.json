@@ -1,0 +1,11 @@
+{
+ "_comment": "Copy this file, replace every <...> with an absolute path on your machine, and set the environment variable NST_WHALES_PATHS to the copy. None of these inputs is included in the repository.",
+ "test_raster_P001": "<path to the pan-sharpened WorldView-3 strip P001 of 24 April 2021 (GeoTIFF, 8 bands)>",
+ "test_raster_P003": "<path to the pan-sharpened WorldView-3 strip P003 of 24 April 2021 (GeoTIFF, 8 bands)>",
+ "original_new_model_extract_root": "<folder that holds the extracted original 'new_model' archive (new_model/Validation/whale_tiles)>",
+ "training_data_dir": "<folder with the training banks: Aerial_Downsample/images.zip, Colour_Normalized/images.zip, NST/NST_pad.zip, Satellite/images.zip, Satellite_rw/images.zip, Non_Whale/water_mixed.zip>",
+ "gulf_of_st_lawrence_order_dir": "<WorldView-3 order folder 014394275030_01 (27 September 2021), ending with />/",
+ "test_tiles_workdir": "<working directory of 5_test_tiles_and_inference after run_T1_tiles.py (holds tiles/ and tiles_unassigned/)>",
+ "vgg16_weights_notop_h5": "<path to vgg16_weights_tf_dim_ordering_tf_kernels_notop.h5 (public Keras applications file)>",
+ "original_model_archive_dir": "<folder searched recursively for the original .keras detectors (used only by weights_check.py)>"
+}
