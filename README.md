@@ -173,6 +173,8 @@ Three pieces of original code were not found. They were written again for the re
 - Which areas of P001 were cut into `water_mixed` tiles is not recorded. Most tiles are every tile of a few rectangular areas.
   The rest were picked one by one. The script cuts a given area, but the choice of areas cannot be re-created.
 - The random 4-character ending of the `water_mixed` file names cannot be re-created.
+- The original code brightened the `water_mixed` tiles without capping values at 255. In about one tile in five, a few very bright pixels
+  (median 2 per tile) therefore came out nearly black. `water_mixed_tiles.py` keeps this, so that it reproduces the original tiles.
 - The tile-name list is built from the original detectors' score files, which are not included.
 
 ## Licence
