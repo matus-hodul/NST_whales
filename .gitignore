@@ -12,6 +12,9 @@ ref_t005/
 inputs/T3/
 tiles/
 tiles_unassigned/
+tiles_water/
+images/
+padded/
 licensed_outputs/
 figures/
 splits/

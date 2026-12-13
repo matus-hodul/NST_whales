@@ -13,11 +13,11 @@ To run the code you need your own copies of the inputs listed below.
 | Folder | Manuscript section | What it does | Origin |
 |---|---|---|---|
 | `1_nst/` | 2.2 | Neural style transfer of the aerial photographs, then padding | Original code, unchanged |
-| `2_aerial_preprocessing/` | 2.3.1, 2.3.2, 2.4.3 | Padding of the aerial photographs, colour normalization, right-whale subset of the satellite chips | Original code, unchanged |
+| `2_aerial_preprocessing/` | 2.3.1, 2.3.2, 2.4.3 | Padding of the aerial photographs, downsampling, colour normalization, right-whale subset of the satellite chips | Original code, unchanged; `downsample.py` re-created |
 | `3_cyclegan/` | 2.3.4 | CycleGAN satellite domain, translator training, translation | Written for the revision |
-| `4_detector_training/` | 2.4.1, 2.4.3 | Training banks, splits, detector training | Port of the original recipe, written for the revision |
+| `4_detector_training/` | 2.4.1, 2.4.3 | Non-whale tiles, training banks, splits, detector training | Port of the original recipe, written for the revision; `water_mixed_tiles.py` re-created |
 | `4_detector_training/original/` | 2.4.1 | Original training notebook, for reference | Original code, unchanged |
-| `5_test_tiles_and_inference/` | 2.4.2, 2.4.3 | Test tile grid, test tiles, detector scores | Written for the revision |
+| `5_test_tiles_and_inference/` | 2.4.2, 2.4.3 | Original tile names, test tile grid, test tiles, detector scores | Written for the revision; `build_tile_names.py` re-created |
 | `5_test_tiles_and_inference/original/` | 2.4.3 | Original tiling and inference scripts, for reference | Original code, unchanged |
 | `6_scoring/` | 2.4.2, 2.4.3, Table 1, Figure 7 | Mask, whale tiles, detections, precision and recall, AP, bootstrap, paired differences, tables, figure | Written for the revision |
 | `config/` | | Path template | |
@@ -25,6 +25,8 @@ To run the code you need your own copies of the inputs listed below.
 
 "Original code" is the code of the first submission.
 "Written for the revision" is the code that produced the numbers of the revised paper.
+"Re-created" is code written for the revision to replace original code that was not found.
+Each re-created script was checked against the original outputs. The result is in its header.
 
 ## Inputs (not included)
 
@@ -62,9 +64,13 @@ The comments in the code refer to internal run logs and task records. These are 
 
 ### 2. Aerial preprocessing (`2_aerial_preprocessing/`, Sections 2.3.1, 2.3.2, 2.4.3)
 
-- `padding.py` (with `SIMULATED = False`) pads each annotated photograph to a square by mirroring open water.
-- The script that then downsampled the padded photographs to 112 px was not found in the archive. See "Known gaps".
-- `colour_normalization.ipynb` matches the colour histogram of each downsampled photograph to the reference image.
+- `padding.py` (with `SIMULATED = False`) pads each annotated photograph to a square of 33.6 m by mirroring open water.
+  It works at full resolution. It skips the photographs with no room to pad on either side of the whale.
+- `python downsample.py --in <padded folder> --out images` then resizes each padded photograph to 112 x 112 px
+  (OpenCV bilinear, `INTER_LINEAR`). Add `--check <archived bank>` to compare with an existing bank.
+- `colour_normalization.ipynb` matches the colour histogram of each 112-px padded photograph (the `images` folder above)
+  to the reference image named in the notebook.
+- Test: `python tests/test_downsample.py` (`requirements/cpu_env_opencv.txt`).
 - `satellite_rw_filtering.ipynb` deletes the "Possible" chips from a copy of the southern right whale chips.
   Run it in a copy of that folder, because it deletes files.
 
@@ -82,6 +88,10 @@ Step 4's `a1_banks.py` must run first, because step 3 reads `banks/aerial_downsa
 
 ### 4. Detector training (`4_detector_training/`, Section 2.4.1)
 
+- `python water_mixed_tiles.py cut --window ROW COL HEIGHT WIDTH` cuts non-whale tiles from one rectangular area of
+  test strip P001, as the original code did for `water_mixed`.
+  `python water_mixed_tiles.py verify --archived banks/water_mixed` re-cuts every archived tile from its name and compares.
+  Test: `python -m pytest -q tests/test_water_mixed_tiles.py`.
 - `python a1_banks.py` extracts the training banks into `banks/`.
 - `python make_splits.py --nonwhale water_mixed --out results/splits_R1wm` writes the 70/20/10 split lists.
   For CycleGAN: `python make_splits.py --nonwhale water_mixed --out results/splits_B --only cyclegan`.
@@ -100,10 +110,10 @@ Step 4's `a1_banks.py` must run first, because step 3 reads `banks/aerial_downsa
 ### 5. Test tiles and scores (`5_test_tiles_and_inference/`, Sections 2.4.2, 2.4.3)
 
 - `python run_G2_regen.py --raster P001 --band 5` and `--raster P003` rebuild the original tile grid of each test strip.
+- `python build_tile_names.py` writes the original tile-name list `cache/scores.npz` from the original score files.
 - `python run_G2_gate.py` matches the grid to the original tile names and writes `results/G2_window_table.csv.gz`.
-  It needs the original tile-name list (`cache/scores.npz`). See "Known gaps".
 - `python run_T1_tiles.py --raster P001` and `--raster P003` write every test tile exactly as the original `tiling.py`.
-  It reads `../Project_003_TASK-002/results/G2_unmatched_groups.csv`, i.e. the `results/` folder of the grid step.
+  It reads `G2_unmatched_groups.csv` from the `results/` folder of the grid step (relative path at the top of the script).
 - `python run_T2_preprocess.py` resizes the tiles to 224 px as the original `inference.py` (`requirements/cpu_env_opencv.txt`).
 - Run the two inference scripts from the scoring working directory (step 6), so that their outputs land there:
   - `tools/crun.sh --gpu run_A4_infer.py --key R1wm_s<S>_<score key> --model <training dir>/models/<model key>_R1wm_s<S>.keras --cache-dir <test tile dir>/cache --chunk-batches 32`
@@ -111,7 +121,7 @@ Step 4's `a1_banks.py` must run first, because step 3 reads `banks/aerial_downsa
   - `tools/crun.sh --gpu run_z_infer.py --key <score key>_s<S> --model <...>.keras --cache-dir <test tile dir>/cache --chunk-batches 32`
     writes the scores before the softmax to `preds_z/`. These rank the tiles for AP.
 - Score keys: `downaerial`, `CN15`, `nst30`, `bas` (Satellite, all), `BASchips_filtered` (Satellite, right whales only).
-- Tests: `python -m pytest -q test_grid.py test_tiles.py`.
+- Tests: `python -m pytest -q test_grid.py test_tiles.py test_tile_names.py`.
 
 ### 6. Scoring (`6_scoring/`, Sections 2.4.2, 2.4.3, Table 1, Figure 7)
 
@@ -150,12 +160,20 @@ and the `banks/water_mixed` folder from step 4.
 - Notebook outputs were cleared.
 - Nothing else was changed. `6_scoring/inputs/T2/grid_lib.py` is the same file as `5_test_tiles_and_inference/grid_lib.py`.
 
+## Re-created code
+
+Three pieces of original code were not found. They were written again for the revision and checked against the original outputs:
+
+- `2_aerial_preprocessing/downsample.py` reproduces every tile of the original 112-px aerial bank exactly.
+- `4_detector_training/water_mixed_tiles.py` re-cuts every original `water_mixed` tile exactly from test strip P001.
+- `5_test_tiles_and_inference/build_tile_names.py` reproduces the original tile-name list exactly.
+
 ## Known gaps
 
-- The script that downsampled the padded aerial photographs to 112 px was not found.
-  The archive has a single-photograph test of the method (OpenCV bilinear, `INTER_LINEAR_EXACT`) and an older script for other folders.
-- The code that cut the non-whale tiles (`water_mixed`) is not included. Their file names have the format written by the original `tiling.py`.
-- The original tile-name list used to name the test tiles (`cache/scores.npz`) was built in an earlier step from the original score files. That code is not included.
+- Which areas of P001 were cut into `water_mixed` tiles is not recorded. Most tiles are every tile of a few rectangular areas.
+  The rest were picked one by one. The script cuts a given area, but the choice of areas cannot be re-created.
+- The random 4-character ending of the `water_mixed` file names cannot be re-created.
+- The tile-name list is built from the original detectors' score files, which are not included.
 
 ## Licence
 
