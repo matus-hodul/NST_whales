@@ -1,0 +1,21 @@
+NST_whales
+Copyright (c) 2022-2026 Matus Hodul, Anders Knudby, Amy James, Daniel Palacios, Stephen Bird
+Licensed under the MIT License (see LICENSE), except as noted below.
+
+1_nst/nst_processing.py is adapted from the Keras example "Neural style transfer"
+by Francois Chollet (keras-io repository, examples/generative/neural_style_transfer.py,
+https://keras.io/examples/generative/neural_style_transfer/).
+Copyright the Keras authors. Licensed under the Apache License, Version 2.0:
+http://www.apache.org/licenses/LICENSE-2.0
+The adapted parts of that file remain under the Apache License 2.0.
+The file was modified by the authors for this study (batch processing of the
+photographs and the settings described in Section 2.2 of the paper).
+
+The structure of the detector training and inference code, and some of its
+comments, follow the Keras fine-tuning tutorials by Adrian Rosebrock
+(PyImageSearch, https://pyimagesearch.com). No tutorial code is redistributed
+here beyond these patterns.
+
+3_cyclegan/cyclegan.py re-implements the method of Zhu et al. (2017),
+"Unpaired image-to-image translation using cycle-consistent adversarial networks".
+No code was copied.

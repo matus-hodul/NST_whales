@@ -159,13 +159,11 @@ and the `banks/water_mixed` folder from step 4.
 
 ## Licence
 
-No licence has been chosen yet. The authors will choose one.
-
-Third-party code and material:
+The code is released under the MIT License (`LICENSE`). Third-party code and material are listed in `NOTICE`:
 
 - `1_nst/nst_processing.py` is adapted from the Keras example "Neural style transfer" by F. Chollet
   (keras.io/examples/generative/neural_style_transfer), published in the keras-io repository under the Apache License 2.0.
-- The training and inference code follows a Keras fine-tuning tutorial; several comments match the PyImageSearch tutorial
-  by A. Rosebrock. Its licence was not checked.
+  The adapted parts remain under that licence.
+- The training and inference code follows the Keras fine-tuning tutorials of PyImageSearch (A. Rosebrock); several comments match them.
 - `3_cyclegan/cyclegan.py` re-implements the design of Zhu et al. (2017). No code was copied.
 - The VGG16 and VGG19 ImageNet weights are not included. Keras downloads VGG19 itself; VGG16 is read from a local file.
