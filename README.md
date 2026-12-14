@@ -175,8 +175,8 @@ Three pieces of original code were not found. They were written again for the re
 - The random 4-character ending of the `water_mixed` file names cannot be re-created.
 - The original code brightened the `water_mixed` tiles without capping values at 255. In about one tile in five, a few very bright pixels
   (median 2 per tile) therefore came out nearly black. `water_mixed_tiles.py` keeps this, so that it reproduces the original tiles.
-- The original test tiling (`tiling.py`, kept in `tile_lib.py`) subtracts the stretch minimum before converting to a signed type,
-  so a pixel darker than the minimum comes out fully bright. This affects 635 of about 2.4 billion pixels of the test image
+- The original test tiling (`tiling.py`, kept in `tile_lib.py`) subtracts the stretch minimum in unsigned 16-bit arithmetic,
+  so a pixel darker than the minimum wraps to a large value and comes out fully bright. This affects 635 of about 2.4 billion pixels of the test image
   and none of the whale tiles. The code keeps it, so that it reproduces the original tiles.
 - The tile-name list is built from the original detectors' score files, which are not included.
 
