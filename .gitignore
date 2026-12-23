@@ -17,6 +17,7 @@ images/
 padded/
 licensed_outputs/
 figures/
+logs/
 splits/
 training_splits/
 *.npy

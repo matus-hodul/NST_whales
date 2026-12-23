@@ -10,9 +10,11 @@ GPU steps (CycleGAN training and translation, detector training, inference, weig
 
 CPU steps (package lists in this folder, from `pip list --format=freeze`, recorded 2026-12-12;
 the key versions equal those recorded when the steps were run)
-  cpu_env_sdb.txt     Python 3.12: tiles, window table, mask, CycleGAN domain B, splits, scoring, figure, tests
-  cpu_env_opencv.txt  Python 3.12 with opencv-python-headless 4.11.0.86: run_T2_preprocess.py (resize to 224 as inference.py)
-  cpu_env_decode.txt  Python 3.12 with Pillow 13.0.0 and Keras 3.15.1: decode_check.py (decode as keras load_img)
+  cpu_env_sdb.txt     Python 3.12: tiles, window table, mask, non-whale tiles (s1_water.py), colour normalization
+                      (s3_cn.py), CycleGAN domain B, splits, scoring, figure, tests
+  cpu_env_opencv.txt  Python 3.12 with opencv-python-headless 4.11.0.86: prep.resize224 (bilinear resize to 224) in
+                      run_T2_preprocess.py and decode_t8.py decode
+  cpu_env_decode.txt  Python 3.12 with Pillow 13.0.0 and Keras 3.15.1: decode_t8.py check (decode as keras load_img)
 
 Original code (1_nst, 2_aerial_preprocessing, */original)
   The original detectors were trained with Keras 3.10.0, Python 3.9.23, cuDNN 9.3.0 on an NVIDIA GeForce GTX 1660 SUPER
