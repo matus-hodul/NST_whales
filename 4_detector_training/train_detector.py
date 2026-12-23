@@ -75,9 +75,6 @@ trainAug = ImageDataGenerator(rotation_range=30, zoom_range=0.15, width_shift_ra
                               shear_range=0.15, horizontal_flip=True, vertical_flip=True, fill_mode="nearest",
                               preprocessing_function=prep.preprocess)                 # TASK-008 S2
 valAug = ImageDataGenerator(preprocessing_function=prep.preprocess)                  # TASK-008 S2
-mean = np.array([123.68, 116.779, 103.939], dtype="float32")
-trainAug.mean = mean
-valAug.mean = mean
 trainGen = trainAug.flow(x_train, y_train, shuffle=True, batch_size=BATCH_SIZE)
 valGen = valAug.flow(x_val, y_val, shuffle=False, batch_size=BATCH_SIZE)
 testGen = valAug.flow(x_test, y_test, shuffle=False, batch_size=BATCH_SIZE)
