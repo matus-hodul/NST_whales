@@ -4,7 +4,8 @@ Code for the paper "Satellite-based whale detector training with aerial images u
 by Hodul, Knudby, James, Palacios and Bird (Marine Mammal Science).
 
 This repository holds code only.
-It holds no imagery, tiles, labels, whale locations, models, scores or results.
+It holds no imagery, tiles, labels, geographic whale locations, models, scores or results.
+Two scripts name a few test tiles by their pixel offsets in the test image (`6_scoring/tools/sens_noHalo.py`, `6_scoring/tools/s7_collect.py`).
 The aerial and satellite imagery belongs to the Center for Coastal Studies and Maxar Technologies and is not public.
 To run the code you need your own copies of the inputs listed below.
 
@@ -27,6 +28,7 @@ To run the code you need your own copies of the inputs listed below.
 "Written for the revision" is the code that produced the numbers of the revised paper.
 "Re-created" is code written for the revision to replace original code that was not found.
 Each re-created script was checked against the original outputs. The result is in its header.
+"First revision" is an earlier run of the revision, with the uncorrected code. Its numbers are not in the paper; some of its outputs were reused (marked below). Its training and inference code is in the git history (commit 6fa3b34).
 
 ## Corrections in the revised results
 
@@ -63,7 +65,8 @@ The Gulf of St Lawrence image of 27 September 2021 is no longer an input of the 
 1. Copy `config/paths.example.json`, fill in your paths, and set `NST_WHALES_PATHS` to the copy.
 2. CPU steps: Python 3.12 with the packages in `requirements/`.
 3. GPU steps: the TensorFlow container named in `requirements/environments.txt`, started by `tools/crun.sh`.
-   Set `NSTW_WORKDIR`, `NSTW_TEST_TILES_WORKDIR`, `NSTW_VGG16_WEIGHTS_DIR` and, for `5_test_tiles_and_inference/tools/crun.sh`, `NSTW_TRAINING_WORKDIR`.4. The original scripts have the authors' own paths at the top. Edit them before use.
+   Set `NSTW_WORKDIR`, `NSTW_TEST_TILES_WORKDIR`, `NSTW_VGG16_WEIGHTS_DIR` and, for `5_test_tiles_and_inference/tools/crun.sh`, `NSTW_TRAINING_WORKDIR`.
+4. The original scripts have the authors' own paths at the top. Edit them before use.
 
 The revised run used one working directory for steps 3 to 6.
 It held the scripts of folders 3 to 6, `s3_cn.py`, and the folders `banks/`, `cache/`, `inputs/`, `models/`, `preds_z/`, `ref/` and `results/`.
@@ -151,12 +154,13 @@ The comments in the code refer to internal run logs and task records. These are 
 - Model keys: `aerial_downsample`, `colour_normalized`, `nst_pad`, `satellite`, `satellite_rw`.
 - CycleGAN, after step 3: `python make_splits.py --nonwhale water_fixed --out results/splits_cg --only cyclegan`,
   then `decode_t8.py decode cyclegan --splits-dir results/splits_cg` and `check` the same way,
-  then `train_detector.py --key cyclegan --tag t8_s<S> --data cache/train_cyclegan.npz --seed <S>`.
+  then `train_detector.py --key cyclegan --tag t8_s<S> --data cache/train_cyclegan.npz --seed <S>` (`--phase 1`, then `--phase 2`).
 - The held-out accuracy of each detector is in its record `results/A3/<model key>_t8_s<S>.json`.
 - `tools/crun.sh weights_check.py` checks the VGG16 weight file against the original detectors (optional).
 - `original/NOTE.md` explains the bug in the original training notebook and how the retrained version differs.
 - Tests: `python -m pytest -q tests/`. `tests/test_prep.py` has two halves:
   the resize half needs OpenCV, the `preprocess` half needs Keras. Each half is skipped where its package is missing.
+  Add pytest to the OpenCV environment to run the resize half.
 
 ### 5. Test tiles and scores (`5_test_tiles_and_inference/`, Sections 2.4.2, 2.4.3)
 
@@ -165,7 +169,7 @@ The comments in the code refer to internal run logs and task records. These are 
   - `python build_tile_names.py` writes the original tile-name list `cache/scores.npz` from the original score files.
   - `python run_G2_gate.py` matches the grid to the original tile names and writes `results/G2_window_table.csv.gz`.
 - `python run_T1_tiles.py --raster P001` and `--raster P003` write every test tile as the original `tiling.py`, with the fixed stretch.
-  It reads `G2_unmatched_groups.csv` from the `results/` folder of the grid step (relative path at the top of the script).
+  It reads `G2_unmatched_groups.csv` from the `results/` folder of the grid step (relative path near the top of the script).
   It also reads `inputs/wrap_windows.csv` (columns `raster`, `row_off`, `col_off`): the five windows with wrapped pixels,
   named `WRAP` in `6_scoring/tools/s7_collect.py`. The brightest pixel may move only inside them.
 - `python run_T2_preprocess.py` resizes the tiles to 224 px with `prep.resize224` (`requirements/cpu_env_opencv.txt`).
@@ -189,13 +193,14 @@ Inputs in the working directory: `inputs/T3/G2_window_table.csv.gz` and `inputs/
   - Copy `results/A5_label_to_window.csv` and `results/A2_mask_windows.csv` to `ref/`.
 - `python score_t8.py --mode known` is a check. It scores the detectors of the first revision run and must reproduce that run's results.
   It needs that run's score files and results (`../Project_003_TASK-006`, `ref_t006/results`, `ref_t004/A3`), which are not included.
+  Without them, `known` stops, and so `final` cannot be run as written.
 - `python score_t8.py --mode final --reps 10000` scores the 30 revised detectors. It runs only after the `known` check and `z_qc8.py` passed.
   It ranks the tiles by the difference between the two raw outputs and writes `results/final/`:
   Table 1's numbers (`table1_per_model.csv`, `table2_per_detector.csv`, `table3_paired_dAP.csv`), bootstrap intervals,
   curves, the missed whales and top false detections, `S7_facts.csv`, and Figure 7 (`figures/pr_curves_per_whale.png`, `.pdf`, drawn by `make_figure.py`).
   Its `report_tables.md` compares with the first revision run and reads `ref_t006/results`.
 - `python tools/s7_collect.py` collects the numbers quoted in the text (`results/S7_facts.json`, `.md`),
-  including the translator training time. It also reads the log of the GPU steps (`logs/chain.log`, not included) and the first revision results.
+  including the translator training time. It also reads the log of the GPU steps (`logs/chain.log`, not included) and the first revision results, and stops without them.
 - `python tools/sens_noHalo.py control`, then `python tools/sens_noHalo.py nohalo`, is the check without whale w31 (Halo), quoted in the response letter.
   `control` must reproduce `results/final`. `nohalo` removes Halo's tiles from scoring (33 whales). Output: `results/sens_noHalo/`.
 - The other scripts of this folder produced the first revision results, which `score_t8.py --mode known` reproduces.
@@ -217,7 +222,7 @@ The revised results use the fixed stretch: `tile_lib.stretch` and `water_mixed_t
 - Absolute paths of the lab machine were replaced by values from the path file (`NST_WHALES_PATHS`):
   `grid_lib.py` (both copies), `metrics_lib.py`, `train_detector.py`, `weights_check.py`, `a1_banks.py`,
   `a2_leakage.py`, `b1_domainB.py`, `test_tiles.py`, `s3_cn.py`.
-- Lab folders of earlier runs were replaced by the repository's `banks/` folder: `s1_water.py`, `s3_cn.py`, `s4_domainB.py`.
+- Lab folders of earlier runs were replaced by the repository's `banks/` folder: `s1_water.py`, `s3_cn.py`, `s4_domainB.py`, `make_splits.py`.
 - `water_mixed_tiles.py`: `cut` and `verify` take `--stretch`, so that `verify` still checks the original tiles.
 - Tests: `tests/test_b1_stretch.py` now finds `tile_lib.py` in `5_test_tiles_and_inference/`, and compares with it only at or above the minimum;
   `test_stretch.py` writes out the original stretch instead of loading a lab copy.
