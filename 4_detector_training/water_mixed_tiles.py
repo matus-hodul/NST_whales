@@ -2,13 +2,14 @@
 strip P001 at places without whales.
 
 Re-created for the revision; verified against archived outputs: all 6 241 archived water_mixed tiles are re-cut
-pixel-identical (RGBA) from P001 by `verify`. The choice of the areas that were tiled is not documented and is not
+pixel-identical (RGBA) from P001 by `verify` with the original (wrapping) stretch. The choice of the areas that were tiled is not documented and is not
 re-created (see README, "Known gaps").
 
 Method (the original tiling code `tile_run.py::generateTileWV`, with its "Original teal stretch" constants):
 - bands (5, 3, 2) of the 8-band pan-sharpened strip = red, green, blue;
-- min-max stretch (red 53-237, green 96-223, blue 111-239) WITHOUT clipping at 255: values above 255 wrap around
-  when cast to uint8 (as NumPy's C cast does on x86), and `band - min` wraps in uint16 for values below the minimum;
+- min-max stretch (red 53-237, green 96-223, blue 111-239). The original code did not clip (`stretch_wrap`): values
+  above 255 wrap around when cast to uint8 (as NumPy's C cast does on x86), and `band - min` wraps in uint16 for values
+  below the minimum. The revised results use `stretch_clip` (TASK-008 S1): values clipped to [0, 255], no wrap;
 - windows on a 84-px step (112 x 0.75) from the origin of the tiled area; a window is kept if it is complete and
   band 5 has no 0 (no-data);
 - written with `matplotlib.image.imsave` as RGBA PNG; name = str((lat, lon)) + 4 random hex characters + '.png',
@@ -17,9 +18,12 @@ Method (the original tiling code `tile_run.py::generateTileWV`, with its "Origin
 
 Usage (run from the training working directory; paths from NST_WHALES_PATHS, key test_raster_P001):
   python water_mixed_tiles.py cut --window ROW COL HEIGHT WIDTH [--out tiles_water] [--naming brightest|centre]
-      tiles one rectangular pixel window of P001, as the original code tiled a clip of the strip.
-  python water_mixed_tiles.py verify --archived banks/water_mixed
-      locates every archived tile from its name, re-cuts it and compares pixels.
+                                  [--stretch clip|wrap]
+      tiles one rectangular pixel window of P001, as the original code tiled a clip of the strip
+      (default --stretch clip, the corrected stretch).
+  python water_mixed_tiles.py verify --archived banks/water_mixed [--stretch wrap|clip]
+      locates every archived tile from its name, re-cuts it and compares pixels (default --stretch wrap, the stretch of
+      the archived tiles). The --stretch options are a repository edit; the revised bank is written by s1_water.py.
       Output: results/water_mixed_verify.json (counts) and results/water_mixed_verify.csv.gz (per file).
 """
 import argparse
@@ -58,12 +62,23 @@ def stretch_wrap(band, mn, mx):
     return (np.floor(out).astype(np.int64) % 256).astype(np.uint8)
 
 
-def cut_window(ds, row_off, col_off):
-    """Returns (tile uint8 HxWx3, red uint8, nodata_check) for one window, as generateTileWV."""
+def stretch_clip(band, mn, mx):
+    """TASK-008 S1 (DEC-008): the same stretch in signed floating point, clipped to [0, 255] before the uint8 cast
+    (no wrap at either end). Identical to stretch_wrap for every raw value in [min, max]."""
+    out = ((np.asarray(band, dtype=np.float64) - mn) / (mx - mn)) * 255
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+STRETCHES = {"clip": stretch_clip, "wrap": stretch_wrap}   # repository edit: selectable in cut/verify (see below)
+
+
+def cut_window(ds, row_off, col_off, stretch=stretch_clip):
+    """Returns (tile uint8 HxWx3, red uint8, nodata_check) for one window, as generateTileWV.
+    TASK-008: corrected stretch by default; stretch=stretch_wrap reproduces the archived tiles (control)."""
     w = Window(col_off, row_off, WINDOW_SIZE, WINDOW_SIZE)
     raw = [ds.read(b, window=w) for b in BANDS]
     nodata = bool((raw[0] == 0).any())
-    ch = [stretch_wrap(r, *s) for r, s in zip(raw, STRETCH)]
+    ch = [stretch(r, *s) for r, s in zip(raw, STRETCH)]
     return np.dstack(ch), ch[0], nodata
 
 
@@ -92,6 +107,7 @@ def png_rgba(tile):
 def cmd_cut(a):
     os.makedirs(a.out, exist_ok=True)
     r0, c0, h, w = a.window
+    stretch = STRETCHES[getattr(a, "stretch", "clip")]
     n_kept = n_skipped = 0
     with rasterio.open(RASTER) as ds:
         tr = Transformer.from_crs(int(str(ds.crs)[5:]), 4326)
@@ -100,7 +116,7 @@ def cmd_cut(a):
                 if y + WINDOW_SIZE > h or x + WINDOW_SIZE > w:
                     n_skipped += 1                 # edge window: smaller than 112 x 112 in the clip, not saved
                     continue
-                tile, red, nodata = cut_window(ds, r0 + y, c0 + x)
+                tile, red, nodata = cut_window(ds, r0 + y, c0 + x, stretch=stretch)
                 if nodata:
                     n_skipped += 1
                     continue
@@ -112,6 +128,7 @@ def cmd_cut(a):
 def cmd_verify(a):
     import pandas as pd
     names = sorted(n for n in os.listdir(a.archived) if n.endswith(".png"))
+    stretch = STRETCHES[getattr(a, "stretch", "wrap")]
     rows = []
     with rasterio.open(RASTER) as ds:
         crs = int(str(ds.crs)[5:])
@@ -133,7 +150,7 @@ def cmd_verify(a):
             else:
                 bi, bj = WINDOW_SIZE // 2, WINDOW_SIZE // 2
             r0, c0 = row - int(bi), col - int(bj)
-            tile, red, nodata = cut_window(ds, r0, c0)
+            tile, red, nodata = cut_window(ds, r0, c0, stretch=stretch)
             ours = png_rgba(tile)
             same = ours.shape == arch.shape and bool((ours == arch).all())
             d = np.abs(ours.astype(int) - arch.astype(int)) if ours.shape == arch.shape else None
@@ -166,7 +183,9 @@ if __name__ == "__main__":
     c.add_argument("--window", type=int, nargs=4, required=True, metavar=("ROW", "COL", "HEIGHT", "WIDTH"))
     c.add_argument("--out", default="tiles_water")
     c.add_argument("--naming", choices=("brightest", "centre"), default="brightest")
+    c.add_argument("--stretch", choices=tuple(STRETCHES), default="clip")
     v = sp.add_parser("verify")
     v.add_argument("--archived", default="banks/water_mixed")
+    v.add_argument("--stretch", choices=tuple(STRETCHES), default="wrap")
     a = ap.parse_args()
     cmd_cut(a) if a.cmd == "cut" else cmd_verify(a)

@@ -1,5 +1,7 @@
 """T1: write every kept window of the TASK-002 window table as a PNG tile, exactly as generateTile + saveTile.
 Usage: python run_T1_tiles.py --raster P001 [--check 500]
+TASK-008 copy: tile_lib.stretch is the corrected (clipped) stretch (S1). The reference-pixel check may differ only in the
+5 windows of inputs/wrap_windows.csv (wrapped pixels were the brightest there); names stay those of the G2 table.
 Output: tiles/<name_primary>  (named windows); tiles_unassigned/<name>__<raster>_<row>_<col>.png (TASK-002 U2 windows);
         results/T1_<raster>.json (counts, checks). Rasters opened read-only; one windowed read per window row."""
 import argparse
@@ -50,7 +52,7 @@ with rasterio.Env(GDAL_CACHEMAX=512), rasterio.open(gl.RASTERS[a.raster]) as ds:
             bi, bj = tl.ref_pixel(tile)
             if (int(bi), int(bj)) != (int(r["bi"]), int(r["bj"])):
                 n_ref_mismatch += 1
-                ref_mismatch.append(i)
+                ref_mismatch.append((a.raster, int(ro), c))
             if not (strip[0][:, c:c + W] != 0).all():
                 raise AssertionError(f"window with nodata in kept table: {a.raster} {ro} {c}")
             if isinstance(r["name_primary"], str):
@@ -67,8 +69,14 @@ with rasterio.Env(GDAL_CACHEMAX=512), rasterio.open(gl.RASTERS[a.raster]) as ds:
         if q % 50 == 0:
             print(a.raster, "row", ro, f"{q + 1}", f"{time.time() - t0:.0f}s", n_written, flush=True)
 info = dict(raster=a.raster, bands=list(tl.BANDS), n_windows=len(wt), n_named_written=n_written,
-            n_unassigned_written=n_unassigned, n_ref_pixel_mismatch=n_ref_mismatch, ref_mismatch_rows=ref_mismatch[:20],
+            n_unassigned_written=n_unassigned, n_ref_pixel_mismatch=n_ref_mismatch, 
             literal_check_n=len(check_idx), literal_check_mismatch=len(lit_bad), elapsed_s=round(time.time() - t0, 1))
 json.dump(info, open(f"results/T1_{a.raster}.json", "w"), indent=1)
 print(info, flush=True)
-assert n_ref_mismatch == 0 and not lit_bad
+wrapw = pd.read_csv("inputs/wrap_windows.csv")
+allowed = {(r, int(ro), int(co)) for r, ro, co in zip(wrapw.raster, wrapw.row_off, wrapw.col_off)}
+outside = [w for w in ref_mismatch if w not in allowed]
+info.update(ref_mismatch_windows=ref_mismatch, ref_mismatch_outside_wrap_windows=outside)
+json.dump(info, open(f"results/T1_{a.raster}.json", "w"), indent=1)
+print("ref-pixel mismatches", ref_mismatch, "outside the wrap windows", outside, flush=True)
+assert not outside and not lit_bad

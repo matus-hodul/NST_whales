@@ -22,8 +22,11 @@ def test_verbatim_uint16_behaviour():
     assert out.tolist() == [255, 0, 1, 127, 255, 255, 255]
 
 
-def test_matches_task003_tile_lib():
-    # repository edit: tile_lib.py now lives in 5_test_tiles_and_inference/ of this repository
+def test_matches_tile_lib_at_or_above_min():
+    # repository edit: tile_lib.py now lives in 5_test_tiles_and_inference/ of this repository.
+    # tile_lib.stretch is now the corrected stretch (TASK-008 S1, clipped at 0); stretch_coded keeps the original
+    # wrap below the minimum. The two agree for every value >= min and differ below it. The Gulf of St Lawrence tiles
+    # that stretch_coded renders are not used by the revised translator (s4_domainB.py).
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                     "5_test_tiles_and_inference"))
     import tile_lib
@@ -31,4 +34,7 @@ def test_matches_task003_tile_lib():
     raw = rng.integers(0, 600, size=(50, 50), dtype=np.uint16)
     for k, (lo, hi) in b1.TEST_CONSTANTS.items():
         ref = tile_lib.stretch(raw, lo, hi).astype(np.uint8)
-        assert np.array_equal(b1.stretch_coded(raw, lo, hi), ref), k
+        ours = b1.stretch_coded(raw, lo, hi)
+        ok = raw >= lo
+        assert np.array_equal(ours[ok], ref[ok]), k
+        assert (ours[~ok] == 255).all() and (ref[~ok] == 0).all(), k

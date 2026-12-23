@@ -16,11 +16,12 @@ _P = json.load(open(os.environ["NST_WHALES_PATHS"])) if "NST_WHALES_PATHS" in os
 VAL = _P.get("original_new_model_extract_root", "<ORIGINAL_NEW_MODEL_EXTRACT_ROOT>") + "/new_model/Validation"
 
 
-def test_stretch_wraps_and_clips():
+def test_stretch_clips_both_ends():
+    # TASK-008 S1 (corrected stretch): 0 and 52 -> below 0 -> 0 (the original code wrapped them to 255);
+    # 53 -> 0; 145 -> 127.5 -> 127; 237 -> 255; 238 and 65535 -> above 255 -> 255
     b = np.array([[0, 52, 53, 145, 237, 238, 65535]], dtype=np.uint16)
     out = tl.stretch(b.copy(), 53, 237).astype(np.uint8)
-    # 0 and 52 wrap to huge uint16 -> 255; 53 -> 0; 145 -> 127.5 -> 127; 237 -> 255; 238 -> >255 -> 255
-    assert out.tolist() == [[255, 255, 0, 127, 255, 255, 255]]
+    assert out.tolist() == [[0, 0, 0, 127, 255, 255, 255]]
 
 
 def test_strip_equals_per_window():

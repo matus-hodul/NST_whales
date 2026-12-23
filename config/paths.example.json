@@ -4,7 +4,8 @@
  "test_raster_P003": "<path to the pan-sharpened WorldView-3 strip P003 of 24 April 2021 (GeoTIFF, 8 bands)>",
  "original_new_model_extract_root": "<folder that holds the extracted original 'new_model' archive (new_model/Validation/whale_tiles)>",
  "training_data_dir": "<folder with the training banks: Aerial_Downsample/images.zip, Colour_Normalized/images.zip, NST/NST_pad.zip, Satellite/images.zip, Satellite_rw/images.zip, Non_Whale/water_mixed.zip>",
- "gulf_of_st_lawrence_order_dir": "<WorldView-3 order folder 014394275030_01 (27 September 2021), ending with />/",
+ "sarda_code_zip": "<path to the original code archive SARDA_Code.zip (holds SARDA_Code/1_Simulation/style_reference/31A.jpg and 30CM_31A.jpg; used by s3_cn.py)>",
+ "gulf_of_st_lawrence_order_dir": "<WorldView-3 order folder 014394275030_01 (27 September 2021), ending with />/ (read only by b1_domainB.py as written; the revised results do not use its tiles)",
  "test_tiles_workdir": "<working directory of 5_test_tiles_and_inference after run_T1_tiles.py (holds tiles/ and tiles_unassigned/)>",
  "vgg16_weights_notop_h5": "<path to vgg16_weights_tf_dim_ordering_tf_kernels_notop.h5 (public Keras applications file)>",
  "original_model_archive_dir": "<folder searched recursively for the original .keras detectors (used only by weights_check.py)>"

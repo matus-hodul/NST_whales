@@ -11,7 +11,10 @@ Usage: python train_detector.py --key <model> --tag <run> --phase all|1|2
         reset, unfreeze, new SGD, re-compile, phase 2).
 Checks (STOP on failure, exit code 3): visible optimizer updates per phase = coded value; saved counter = coded value
 + one per even epoch (Keras 3.3.2 artefact); phantom step changes no model or optimizer variable (bitwise, every
-epoch). Outputs: models/<key>_<tag>.keras, models/<key>_<tag>_weights_sha256.json, results/A3/<key>_<tag>.json."""
+epoch). Outputs: models/<key>_<tag>.keras, models/<key>_<tag>_weights_sha256.json, results/A3/<key>_<tag>.json.
+TASK-008 copy (S2, DEC-008): the generators apply prep.preprocess (keras vgg16.preprocess_input: RGB -> BGR, ImageNet
+mean subtracted) as preprocessing_function, after augmentation; the decoded npz holds bilinear (cv2 INTER_LINEAR)
+224 x 224 images (decode_t8.py). Nothing else changed; data and bank paths come by argument."""
 import argparse
 import hashlib
 import json
@@ -40,6 +43,8 @@ from keras.optimizers import SGD  # noqa: E402
 from sklearn.metrics import classification_report  # noqa: E402
 from tensorflow.python.eager import context as tf_context  # noqa: E402
 
+import prep  # noqa: E402  (TASK-008 S2)
+
 T0 = time.time()
 # Path: read from the JSON file named by NST_WHALES_PATHS (see config/paths.example.json); repository edit, logic unchanged.
 _P = json.load(open(os.environ["NST_WHALES_PATHS"])) if "NST_WHALES_PATHS" in os.environ else {}
@@ -67,8 +72,9 @@ x_test, y_test = z["x_test"], z["y_test"]
 totalTrain, totalVal, totalTest = len(x_train), len(x_val), len(x_test)
 classes = ["nonwhale", "whale"]
 trainAug = ImageDataGenerator(rotation_range=30, zoom_range=0.15, width_shift_range=0.2, height_shift_range=0.2,
-                              shear_range=0.15, horizontal_flip=True, vertical_flip=True, fill_mode="nearest")
-valAug = ImageDataGenerator()
+                              shear_range=0.15, horizontal_flip=True, vertical_flip=True, fill_mode="nearest",
+                              preprocessing_function=prep.preprocess)                 # TASK-008 S2
+valAug = ImageDataGenerator(preprocessing_function=prep.preprocess)                  # TASK-008 S2
 mean = np.array([123.68, 116.779, 103.939], dtype="float32")
 trainAug.mean = mean
 valAug.mean = mean
@@ -210,7 +216,7 @@ def report(tag):
 rec = dict(key=args.key, tag=args.tag, data=DATA, phase_arg=args.phase, N_train=totalTrain, N_val=totalVal, N_test=totalTest,
            tf=tf.__version__, keras=keras.__version__, numpy=np.__version__, seed=SEED, batch=BATCH_SIZE,
            gpus=[d.name for d in tf.config.list_physical_devices("GPU")], tf32=False, jit_compile=False,
-           op_determinism=True, checks={})
+           op_determinism=True, checks={}, preparation="TASK-008 S2: prep.preprocess (vgg16.preprocess_input)")
 fail = []
 
 

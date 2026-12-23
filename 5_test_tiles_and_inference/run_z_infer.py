@@ -4,6 +4,9 @@ holding the final Dense layer's kernel and bias, applied to that layer's input (
 forward pass); (b) output preds_z/<key>.npz with z and the recomputed softmax p (float32); (c) single-vs-batch on both.
 Method unchanged: cv2 bilinear pre-224 uint8 -> float32 -> minus the reversed mean -> predict, batch 64, chunk 32
 batches; TF32 off; no XLA.
+TASK-008 copy (S2, DEC-008): the preparation is prep.preprocess (keras vgg16.preprocess_input: RGB -> BGR, ImageNet
+mean subtracted) on the rebuilt pre-224 cache (cv2 INTER_LINEAR, prep.resize224), replacing "minus the reversed mean".
+Nothing else changed.
 Usage: python run_z_infer.py --key <det>_s<S> --model <TASK-004>/models/<file>.keras --cache-dir <dir> --chunk-batches 32"""
 import argparse
 import glob
@@ -15,6 +18,8 @@ import time
 
 import numpy as np
 import tensorflow as tf
+
+import prep  # TASK-008 S2
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--key", required=True)
@@ -51,7 +56,6 @@ for w0, w1 in zip(final.get_weights(), zl.get_weights()):
     assert w0.dtype == w1.dtype and np.array_equal(w0, w1)
 model2 = keras.Model(model.inputs, [model.output, z_out])
 model2.jit_compile = False
-mean = np.array([123.68, 116.779, 103.939][::-1], dtype="float32")   # as coded in inference.py
 shards = sorted(glob.glob(os.path.join(a.cache_dir, "pre224_*.npy")))[:a.max_shards]
 outp, outz, single_diff = [], [], None
 for si, sp in enumerate(shards):
@@ -60,14 +64,13 @@ for si, sp in enumerate(shards):
     z = np.empty((len(x), 2), np.float32)
     step = a.batch * a.chunk_batches
     for b in range(0, len(x), step):
-        xb = x[b:b + step].astype("float32") - mean
+        xb = prep.preprocess(x[b:b + step])                              # TASK-008 S2
         pb, zb = model2.predict(xb, batch_size=a.batch, verbose=0)
         p[b:b + step], z[b:b + step] = pb, zb
     if si == 0 and a.single > 0:
         dp, dz = [], []
         for i in range(min(a.single, len(x))):
-            image = x[i].astype("float32")
-            image -= mean
+            image = prep.preprocess(x[i])                                # TASK-008 S2
             ps, zs = model2.predict(np.expand_dims(image, axis=0), verbose=0)
             dp.append(np.abs(ps[0].astype(np.float64) - p[i].astype(np.float64)).max())
             dz.append(np.abs(zs[0].astype(np.float64) - z[i].astype(np.float64)).max())
@@ -81,7 +84,7 @@ P, Z = np.concatenate(outp), np.concatenate(outz)
 os.makedirs(a.out_dir, exist_ok=True)
 np.savez(f"{a.out_dir}/{a.key}.npz", p=P, z=Z)
 info = dict(key=a.key, model=a.model, model_sha256=model_sha256, cache_dir=a.cache_dir, n=int(len(P)), batch=a.batch,
-            chunk_batches=a.chunk_batches, n_shards=len(shards), single_vs_batch=single_diff, classes=classes,
+            chunk_batches=a.chunk_batches, n_shards=len(shards), preparation="TASK-008 S2 prep.preprocess", single_vs_batch=single_diff, classes=classes,
             final_layer=final.name, tf=tf.__version__, keras=keras.__version__, numpy=np.__version__,
             python=platform.python_version(), gpus=[g.name for g in gpus],
             gpu_details=[tf.config.experimental.get_device_details(g) for g in gpus],

@@ -1,8 +1,11 @@
 """TASK-005 figure (RUN_LOG §1.9): per-whale precision-recall curves, six clean detectors x five seeds, from results/
 CSVs only (no imagery). Curve = (recall per whale, precision) over the AP thresholds (> 0), descending; drawn as the
 AP step function: precision P_n held over (R_{n-1}, R_n], starting at R = 0 with the first point's precision.
-Thresholds with no detection (precision undefined) are not drawn. Grid points marked on the median-AP seed's curve."""
+Thresholds with no detection (precision undefined) are not drawn. Grid points marked on the median-AP seed's curve.
+TASK-008 copy (S6): results/figure folders as arguments. v0.5 (RM 2026-12-22, SD decision 4 of 2026-12-14): panel labels
+(a)-(f) in bold at the top left of each panel, outside the axes; titles keep the detector name and AP. Nothing else changed."""
 import json
+import os
 
 import matplotlib
 
@@ -26,15 +29,15 @@ def step_xy(cur):
     return np.r_[0.0, r], np.r_[p[0], p]
 
 
-def main():
-    H = pd.read_csv("results/headline_whale.csv").set_index("model")
-    GR = pd.read_csv("results/grid_whale.csv")
-    med = json.load(open("results/median_ap_seed.json"))
+def main(results="results", figdir="figures"):
+    H = pd.read_csv(f"{results}/headline_whale.csv").set_index("model")
+    GR = pd.read_csv(f"{results}/grid_whale.csv")
+    med = json.load(open(f"{results}/median_ap_seed.json"))
     fig, axes = plt.subplots(2, 3, figsize=(11, 7.4), sharex=True, sharey=True)
-    for ax, (det, name) in zip(axes.ravel(), DETS):
+    for i, (ax, (det, name)) in enumerate(zip(axes.ravel(), DETS)):
         aps = [H.loc[f"{det}_s{S}", "AP"] for S in SEEDS]
         for S in SEEDS:
-            x, y = step_xy(pd.read_csv(f"results/curves/curve_{det}_s{S}.csv"))
+            x, y = step_xy(pd.read_csv(f"{results}/curves/curve_{det}_s{S}.csv"))
             bold = S == int(med[det])
             ax.plot(x, y, drawstyle="steps-pre", color="k" if bold else "0.55", lw=1.8 if bold else 0.7,
                     zorder=3 if bold else 2)
@@ -42,6 +45,8 @@ def main():
         for _, r in g.iterrows():
             ax.plot(r["recall"], r["precision"], marker=MARK[r["threshold"]], color=COL[r["threshold"]], ms=7,
                     mec="k", mew=0.6, ls="none", zorder=4)
+        ax.text(-0.13 if i % 3 == 0 else -0.06, 1.13, f"({'abcdef'[i]})", transform=ax.transAxes, fontsize=12,
+                fontweight="bold", va="bottom", ha="left")
         ax.set_title(f"{name}\nAP median {np.median(aps):.2f} [{min(aps):.2f}–{max(aps):.2f}]; bold: seed {med[det]}",
                      fontsize=9)
         ax.set_xlim(-0.02, 1.02); ax.set_ylim(-0.02, 1.02); ax.grid(alpha=0.3, lw=0.5)
@@ -55,9 +60,10 @@ def main():
                 plt.Line2D([], [], color="k", lw=1.8, label="median-AP seed")]
     fig.legend(handles=handles, loc="lower center", ncol=8, fontsize=8, frameon=False)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
+    os.makedirs(figdir, exist_ok=True)
     for ext in ("png", "pdf"):
-        fig.savefig(f"figures/pr_curves_per_whale.{ext}", dpi=200 if ext == "png" else None)
-    print("written figures/pr_curves_per_whale.png/.pdf")
+        fig.savefig(f"{figdir}/pr_curves_per_whale.{ext}", dpi=200 if ext == "png" else None)
+    print(f"written {figdir}/pr_curves_per_whale.png/.pdf")
 
 
 if __name__ == "__main__":

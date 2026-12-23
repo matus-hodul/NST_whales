@@ -18,9 +18,12 @@ G_MIN, G_MAX = 96, 223
 B_MIN, B_MAX = 111, 239
 
 
-def stretch(band, min, max):  # verbatim from tiling.py (uint16 `band - min` wraps for band < min)
-    output = ((band - min) / (max - min)) * 255
+def stretch(band, min, max):
+    """TASK-008 S1 (DEC-008): signed floating point, clipped to [0, 255] (no wrap at either end). TASK-003/tiling.py
+    computed `band - min` in uint16, which wrapped for band < min (-> 255). Identical for every value >= min."""
+    output = ((np.asarray(band, dtype=np.float64) - min) / (max - min)) * 255
     output[output > 255] = 255
+    output[output < 0] = 0
     return output
 
 

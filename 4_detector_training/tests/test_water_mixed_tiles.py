@@ -32,18 +32,28 @@ def _raster(path, h=300, w=320, seed=0):
         ds.write(data)
 
 
+def test_stretch_clip_hand_values():
+    # TASK-008 S1: 52 -> 0, 238 and 1000 -> 255; the original stretch wraps them (238 -> 0, 1000 -> 32)
+    b = np.array([[52, 53, 54, 145, 237, 238, 1000]], dtype=np.uint16)
+    assert wm.stretch_clip(b, 53, 237).tolist() == [[0, 0, 1, 127, 255, 255, 255]]
+    assert wm.stretch_wrap(b, 53, 237)[0, 5:].tolist() == [0, 32]
+    inr = np.arange(53, 238, dtype=np.uint16)
+    assert np.array_equal(wm.stretch_clip(inr, 53, 237), wm.stretch_wrap(inr, 53, 237))
+
+
+@pytest.mark.parametrize("stretch", ["wrap", "clip"])
 @pytest.mark.parametrize("naming", ["brightest", "centre"])
-def test_cut_then_verify_round_trip(tmp_path, monkeypatch, naming):
+def test_cut_then_verify_round_trip(tmp_path, monkeypatch, naming, stretch):
     r = tmp_path / "synthetic.tif"
     _raster(str(r))
     monkeypatch.setattr(wm, "RASTER", str(r))
     monkeypatch.chdir(tmp_path)
-    wm.cmd_cut(argparse.Namespace(window=[0, 0, 300, 320], out="tiles", naming=naming))
+    wm.cmd_cut(argparse.Namespace(window=[0, 0, 300, 320], out="tiles", naming=naming, stretch=stretch))
     names = os.listdir(tmp_path / "tiles")
     # windows on the 84-px step that fit in 300 x 320: rows 0, 84, 168 (252 + 112 > 300); cols 0, 84, 168 (252 + 112 > 320)
     # the window at (168, 168) reaches the no-data corner (rows >= 250, cols >= 300)? 168 + 112 = 280 < 300: no.
     assert len(names) == 9
-    wm.cmd_verify(argparse.Namespace(archived="tiles"))
+    wm.cmd_verify(argparse.Namespace(archived="tiles", stretch=stretch))
     import json
     out = json.load(open("results/water_mixed_verify.json"))
     assert out["identical"] == 9 and out["not_identical"] == 0

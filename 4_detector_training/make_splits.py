@@ -16,7 +16,8 @@ MODELS = {  # model key -> whale bank folder (banks/<key>/ extracted by a1_banks
     "satellite_rw": "banks/satellite_rw",
     "satellite": "banks/satellite",
     "aerial_downsample": "banks/aerial_downsample",
-    "colour_normalized": "banks/colour_normalized",
+    # TASK-008 (S3): the colour-normalized bank rebuilt with the style image 31A.jpg by s3_cn.py (same names)
+    "colour_normalized": "banks/colour_normalized_31A",
     "nst_pad": "banks/nst_pad",
 }
 NONWHALE_BANK = "banks/water_pure_old"
@@ -58,6 +59,10 @@ def main():
         assert len(nw) == 7443, len(nw)
     elif a.nonwhale == "water_mixed":
         nw_bank = "banks/water_mixed"
+        nw = listing(nw_bank)
+        assert len(nw) == 6241, len(nw)
+    elif a.nonwhale == "water_fixed":                  # TASK-008 S1 corrected non-whale bank (same names)
+        nw_bank = "banks/water_fixed"
         nw = listing(nw_bank)
         assert len(nw) == 6241, len(nw)
     elif a.nonwhale == "water_pure_old_cnmatched":
